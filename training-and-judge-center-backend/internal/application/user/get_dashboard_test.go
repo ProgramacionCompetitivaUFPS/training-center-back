@@ -34,7 +34,7 @@ func (m *mockSubmissionProvider) GetSubmissionDates(ctx context.Context, userID 
 type mockContestProvider struct {
 	getUpcomingFn func(ctx context.Context, userID string, limit int) ([]DashboardContest, error)
 	getActiveFn   func(ctx context.Context, userID string, limit int) ([]DashboardContest, error)
-	getFinishedFn func(ctx context.Context, userID string, limit int) ([]DashboardContestResult, error)
+	getFinishedFn func(ctx context.Context, userID string, now time.Time, limit int) ([]DashboardContestResult, error)
 }
 
 func (m *mockContestProvider) GetUpcomingContests(ctx context.Context, userID string, limit int) ([]DashboardContest, error) {
@@ -51,9 +51,9 @@ func (m *mockContestProvider) GetActiveContests(ctx context.Context, userID stri
 	return nil, nil
 }
 
-func (m *mockContestProvider) GetFinishedContestResults(ctx context.Context, userID string, limit int) ([]DashboardContestResult, error) {
+func (m *mockContestProvider) GetFinishedContestResults(ctx context.Context, userID string, now time.Time, limit int) ([]DashboardContestResult, error) {
 	if m.getFinishedFn != nil {
-		return m.getFinishedFn(ctx, userID, limit)
+		return m.getFinishedFn(ctx, userID, now, limit)
 	}
 	return nil, nil
 }
@@ -186,7 +186,7 @@ func TestGetDashboard_PopulatedData_MapsToOutput(t *testing.T) {
 		getActiveFn: func(_ context.Context, _ string, _ int) ([]DashboardContest, error) {
 			return nil, nil
 		},
-		getFinishedFn: func(_ context.Context, _ string, _ int) ([]DashboardContestResult, error) {
+		getFinishedFn: func(_ context.Context, _ string, _ time.Time, _ int) ([]DashboardContestResult, error) {
 			return []DashboardContestResult{{ContestID: "c-0", ContestName: "Warmup", Position: 1, ProblemsSolved: 3, Penalty: 60}}, nil
 		},
 	}
@@ -253,5 +253,26 @@ func TestGetDashboard_StreakComputedFromDates(t *testing.T) {
 	}
 	if out.MaximumStreak != 2 {
 		t.Errorf("MaximumStreak: want 2, got %d", out.MaximumStreak)
+	}
+}
+
+func TestGetDashboard_PassesNowToTheFinishedContestsProvider(t *testing.T) {
+	now := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
+	var got time.Time
+	con := &mockContestProvider{
+		getFinishedFn: func(_ context.Context, _ string, n time.Time, _ int) ([]DashboardContestResult, error) {
+			got = n
+			return nil, nil
+		},
+	}
+	sub, _, mat, psp := defaultProviders()
+	uc := NewGetDashboardUseCase(sub, con, mat, psp)
+
+	_, err := uc.Execute(context.Background(), GetDashboardInput{CurrentUser: currentUser("u-1"), Now: now})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !got.Equal(now) {
+		t.Errorf("provider received %v, want %v", got, now)
 	}
 }

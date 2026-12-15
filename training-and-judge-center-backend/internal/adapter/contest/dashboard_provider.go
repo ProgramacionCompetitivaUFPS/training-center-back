@@ -3,6 +3,7 @@ package contest
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	infraPostgres "github.com/training-judge-center/backend/internal/adapter/postgres"
 	appuser "github.com/training-judge-center/backend/internal/application/user"
@@ -85,7 +86,7 @@ func (p *DashboardProvider) GetActiveContests(ctx context.Context, userID string
 // Position is computed as the count of distinct participants with strictly
 // more problems solved than the user, plus one. Penalty tiebreaking is
 // intentionally omitted for simplicity.
-func (p *DashboardProvider) GetFinishedContestResults(ctx context.Context, userID string, limit int) ([]appuser.DashboardContestResult, error) {
+func (p *DashboardProvider) GetFinishedContestResults(ctx context.Context, userID string, now time.Time, limit int) ([]appuser.DashboardContestResult, error) {
 	q := infraPostgres.GetQuerier(ctx, p.db)
 
 	rows, err := q.Query(ctx, `
@@ -93,7 +94,8 @@ func (p *DashboardProvider) GetFinishedContestResults(ctx context.Context, userI
 			-- Last N finished contests the user participated in
 			SELECT c.id, c.name, c.start_time, c.end_time, c.penalty AS contest_penalty
 			FROM contests c
-			WHERE c.end_time < NOW()
+			WHERE c.end_time < $3
+			  AND NOT (c.freeze_minutes > 0 AND (c.results_visible_at IS NULL OR c.results_visible_at > $3))
 			  AND `+participationFilter+`
 			ORDER BY c.end_time DESC
 			LIMIT $2
@@ -107,6 +109,7 @@ func (p *DashboardProvider) GetFinishedContestResults(ctx context.Context, userI
 			JOIN submissions s ON s.contest_id = f.id
 			                  AND s.user_id    = $1
 			                  AND s.status     = 'ACCEPTED'
+			                  AND s.submitted_at <= f.end_time
 			GROUP BY f.id, s.problem_id
 		),
 		wrong_before AS (
@@ -146,6 +149,7 @@ func (p *DashboardProvider) GetFinishedContestResults(ctx context.Context, userI
 			           FROM submissions s2
 			           WHERE s2.contest_id = us.contest_id
 			             AND s2.status      = 'ACCEPTED'
+			             AND s2.submitted_at <= us.end_time
 			             AND s2.user_id    != $1
 			           GROUP BY s2.user_id
 			           HAVING COUNT(DISTINCT s2.problem_id) > us.problems_solved
@@ -160,7 +164,7 @@ func (p *DashboardProvider) GetFinishedContestResults(ctx context.Context, userI
 		FROM user_score us
 		LEFT JOIN positions pos ON pos.contest_id = us.contest_id
 		ORDER BY us.end_time DESC`,
-		userID, limit,
+		userID, limit, now,
 	)
 	if err != nil {
 		slog.ErrorContext(ctx, "dashboard: failed to query finished contest results", "user_id", userID, "error", err)

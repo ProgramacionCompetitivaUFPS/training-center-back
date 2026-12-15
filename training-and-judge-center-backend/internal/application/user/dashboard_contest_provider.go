@@ -15,7 +15,9 @@ type DashboardContestProvider interface {
 	GetActiveContests(ctx context.Context, userID string, limit int) ([]DashboardContest, error)
 	// GetFinishedContestResults returns up to limit finished contests the user
 	// participated in, most recently ended first, with score and position.
-	GetFinishedContestResults(ctx context.Context, userID string, limit int) ([]DashboardContestResult, error)
+	// Contests whose results are still pending at now are left out, and only
+	// submissions up to each contest's end count.
+	GetFinishedContestResults(ctx context.Context, userID string, now time.Time, limit int) ([]DashboardContestResult, error)
 }
 
 type DashboardContest struct {

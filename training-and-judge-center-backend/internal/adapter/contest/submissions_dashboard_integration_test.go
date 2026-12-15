@@ -169,7 +169,7 @@ func TestDashboardProvider_GetFinishedContestResults_ScoresSolvedProblemsAndPena
 	sub("ac1", itProblem1, itOwner, "ACCEPTED", 30)
 	sub("ac2", itProblem2, itOwner, "ACCEPTED", 50)
 
-	got, err := NewDashboardProvider(pool).GetFinishedContestResults(context.Background(), itOwner, 5)
+	got, err := NewDashboardProvider(pool).GetFinishedContestResults(context.Background(), itOwner, now, 5)
 
 	require.NoError(t, err)
 	require.Len(t, got, 1)
@@ -187,7 +187,7 @@ func TestDashboardProvider_GetFinishedContestResults_NoSolvesStillListsTheContes
 	pgtest.SeedContest(t, pool, pgtest.Contest{ID: itContest1, GroupID: itGroupA, OwnerID: itOwner, Name: "Finished", Start: now.Add(-5 * time.Hour), End: now.Add(-3 * time.Hour)})
 	itRegister(t, pool, itContest1, itOwner)
 
-	got, err := NewDashboardProvider(pool).GetFinishedContestResults(context.Background(), itOwner, 5)
+	got, err := NewDashboardProvider(pool).GetFinishedContestResults(context.Background(), itOwner, now, 5)
 
 	require.NoError(t, err)
 	require.Len(t, got, 1)
@@ -213,10 +213,74 @@ func TestDashboardProvider_GetFinishedContestResults_PositionCountsOnlyParticipa
 	ac("beto-1", itProblem1, itUserB, 10)
 	ac("carla-1", itProblem1, itUserC, 10)
 
-	got, err := NewDashboardProvider(pool).GetFinishedContestResults(context.Background(), itUserB, 5)
+	got, err := NewDashboardProvider(pool).GetFinishedContestResults(context.Background(), itUserB, now, 5)
 
 	require.NoError(t, err)
 	require.Len(t, got, 1)
 	assert.Equal(t, 1, got[0].ProblemsSolved)
 	assert.Equal(t, 2, got[0].Position, "only the owner solved more problems than beto")
+}
+
+func TestDashboardProvider_GetFinishedContestResults_OmitsUnrevealedResults(t *testing.T) {
+	pool := pgtest.NewDB(t)
+	itSeedBase(t, pool)
+	now := time.Now().UTC()
+	end := now.Add(-3 * time.Hour)
+	pgtest.SeedContest(t, pool, pgtest.Contest{ID: itContest1, GroupID: itGroupA, OwnerID: itOwner, Name: "Frozen", Start: end.Add(-2 * time.Hour), End: end, FreezeMinutes: 60})
+	itRegister(t, pool, itContest1, itOwner)
+	provider := NewDashboardProvider(pool)
+
+	got, err := provider.GetFinishedContestResults(context.Background(), itOwner, now, 5)
+	require.NoError(t, err)
+	assert.Empty(t, got)
+
+	_, err = pool.Exec(context.Background(),
+		`UPDATE contests SET results_revealed_at = $2, results_visible_at = $2 WHERE id = $1`, itContest1, end.Add(time.Minute))
+	require.NoError(t, err)
+	got, err = provider.GetFinishedContestResults(context.Background(), itOwner, now, 5)
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+}
+
+func TestDashboardProvider_GetFinishedContestResults_FillsTheLimitWithVisibleContests(t *testing.T) {
+	pool := pgtest.NewDB(t)
+	itSeedBase(t, pool)
+	now := time.Now().UTC()
+	pgtest.SeedContest(t, pool, pgtest.Contest{ID: itContest1, GroupID: itGroupA, OwnerID: itOwner, Name: "Recent frozen", Start: now.Add(-3 * time.Hour), End: now.Add(-time.Hour), FreezeMinutes: 30})
+	pgtest.SeedContest(t, pool, pgtest.Contest{ID: itContest2, GroupID: itGroupA, OwnerID: itOwner, Name: "Older visible", Start: now.Add(-8 * time.Hour), End: now.Add(-6 * time.Hour)})
+	itRegister(t, pool, itContest1, itOwner)
+	itRegister(t, pool, itContest2, itOwner)
+
+	got, err := NewDashboardProvider(pool).GetFinishedContestResults(context.Background(), itOwner, now, 1)
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, itContest2, got[0].ContestID)
+}
+
+func TestDashboardProvider_GetFinishedContestResults_IgnoresPostcompetitionSubmissions(t *testing.T) {
+	pool := pgtest.NewDB(t)
+	itSeedBase(t, pool)
+	now := time.Now().UTC()
+	start := now.Add(-5 * time.Hour)
+	end := now.Add(-3 * time.Hour)
+	pgtest.SeedContest(t, pool, pgtest.Contest{ID: itContest1, GroupID: itGroupA, OwnerID: itOwner, Name: "Finished", Start: start, End: end})
+	for _, u := range []string{itOwner, itUserB} {
+		itRegister(t, pool, itContest1, u)
+	}
+	ac := func(id, problem, user string, at time.Time) {
+		pgtest.SeedSubmission(t, pool, pgtest.Submission{ID: id, ProblemID: problem, UserID: user, ContestID: itContest1, Status: "ACCEPTED", SubmittedAt: at})
+	}
+	ac("owner-in", itProblem1, itOwner, start.Add(30*time.Minute))
+	ac("owner-after", itProblem2, itOwner, end.Add(time.Hour))
+	ac("beto-in", itProblem1, itUserB, start.Add(20*time.Minute))
+	ac("beto-after", itProblem2, itUserB, end.Add(time.Hour))
+
+	got, err := NewDashboardProvider(pool).GetFinishedContestResults(context.Background(), itOwner, now, 5)
+
+	require.NoError(t, err)
+	require.Len(t, got, 1)
+	assert.Equal(t, 1, got[0].ProblemsSolved)
+	assert.Equal(t, 30, got[0].Penalty)
+	assert.Equal(t, 1, got[0].Position, "beto ties with one problem once the late solves are ignored")
 }
