@@ -86,7 +86,7 @@ func (uc *GetDashboardUseCase) Execute(ctx context.Context, in GetDashboardInput
 		return
 	})
 	g.Go(func() (err error) {
-		finished, err = uc.contestProvider.GetFinishedContestResults(ctx, userID, dashboardFinishedContestsLimit)
+		finished, err = uc.contestProvider.GetFinishedContestResults(ctx, userID, in.Now, dashboardFinishedContestsLimit)
 		return
 	})
 	g.Go(func() (err error) {

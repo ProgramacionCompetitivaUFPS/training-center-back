@@ -113,7 +113,7 @@ func TestGetDashboard_Authenticated_PopulatedData_Returns200(t *testing.T) {
 		getActiveContestsFn: func(_ context.Context, _ string, _ int) ([]appuser.DashboardContest, error) {
 			return nil, nil
 		},
-		getFinishedContestResultsFn: func(_ context.Context, _ string, _ int) ([]appuser.DashboardContestResult, error) {
+		getFinishedContestResultsFn: func(_ context.Context, _ string, _ time.Time, _ int) ([]appuser.DashboardContestResult, error) {
 			return []appuser.DashboardContestResult{
 				{ContestID: "c-2", ContestName: "Past Contest", Position: 3, ProblemsSolved: 4, Penalty: 120},
 			}, nil

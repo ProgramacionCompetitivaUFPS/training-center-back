@@ -255,7 +255,7 @@ func (m *mockDashboardSubmissionProvider) GetSubmissionDates(ctx context.Context
 type mockDashboardContestProvider struct {
 	getUpcomingContestsFn       func(ctx context.Context, userID string, limit int) ([]appuser.DashboardContest, error)
 	getActiveContestsFn         func(ctx context.Context, userID string, limit int) ([]appuser.DashboardContest, error)
-	getFinishedContestResultsFn func(ctx context.Context, userID string, limit int) ([]appuser.DashboardContestResult, error)
+	getFinishedContestResultsFn func(ctx context.Context, userID string, now time.Time, limit int) ([]appuser.DashboardContestResult, error)
 }
 
 func (m *mockDashboardContestProvider) GetUpcomingContests(ctx context.Context, userID string, limit int) ([]appuser.DashboardContest, error) {
@@ -272,9 +272,9 @@ func (m *mockDashboardContestProvider) GetActiveContests(ctx context.Context, us
 	return nil, nil
 }
 
-func (m *mockDashboardContestProvider) GetFinishedContestResults(ctx context.Context, userID string, limit int) ([]appuser.DashboardContestResult, error) {
+func (m *mockDashboardContestProvider) GetFinishedContestResults(ctx context.Context, userID string, now time.Time, limit int) ([]appuser.DashboardContestResult, error) {
 	if m.getFinishedContestResultsFn != nil {
-		return m.getFinishedContestResultsFn(ctx, userID, limit)
+		return m.getFinishedContestResultsFn(ctx, userID, now, limit)
 	}
 	return nil, nil
 }
