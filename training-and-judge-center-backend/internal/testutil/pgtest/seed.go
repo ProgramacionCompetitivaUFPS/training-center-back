@@ -95,6 +95,10 @@ type Contest struct {
 	Name    string
 	Start   time.Time
 	End     time.Time
+
+	FreezeMinutes     int
+	ResultsRevealedAt *time.Time
+	AutoRevealMinutes *int
 }
 
 func SeedContest(t *testing.T, pool *pgxpool.Pool, c Contest) {
@@ -103,9 +107,12 @@ func SeedContest(t *testing.T, pool *pgxpool.Pool, c Contest) {
 		c.Name = "Contest " + c.ID
 	}
 	_, err := pool.Exec(context.Background(), `
-		INSERT INTO contests (id, name, start_time, end_time, group_id, owner_id)
-		VALUES ($1, $2, $3, $4, $5, $6)`,
-		c.ID, c.Name, c.Start, c.End, c.GroupID, c.OwnerID)
+		INSERT INTO contests (id, name, start_time, end_time, group_id, owner_id,
+			freeze_minutes, results_revealed_at, auto_reveal_minutes, results_visible_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+			CASE WHEN $7::int > 0 THEN LEAST($8::timestamptz, $4::timestamptz + make_interval(mins => $9::int)) END)`,
+		c.ID, c.Name, c.Start, c.End, c.GroupID, c.OwnerID,
+		c.FreezeMinutes, c.ResultsRevealedAt, c.AutoRevealMinutes)
 	if err != nil {
 		t.Fatalf("pgtest: seed contest %s: %v", c.ID, err)
 	}

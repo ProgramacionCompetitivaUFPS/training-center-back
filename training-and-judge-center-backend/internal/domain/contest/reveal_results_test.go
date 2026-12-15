@@ -225,3 +225,44 @@ func TestSetAutoRevealMinutes(t *testing.T) {
 		t.Fatalf("back to manual: err=%v value=%v", err, c.AutoRevealMinutes())
 	}
 }
+
+func TestContest_ResultsVisibleAt(t *testing.T) {
+	manual := revealEnd.Add(10 * time.Minute)
+	late := revealEnd.Add(2 * time.Hour)
+	autoAt := revealEnd.Add(30 * time.Minute)
+
+	tests := []struct {
+		name          string
+		freezeMinutes int
+		revealedAt    *time.Time
+		autoMinutes   *int
+		want          *time.Time
+	}{
+		{"no freeze", 0, nil, nil, nil},
+		{"no freeze ignores auto reveal", 0, nil, intPtr(30), nil},
+		{"frozen, not revealed, no auto", 60, nil, nil, nil},
+		{"revealed by hand", 60, &manual, nil, &manual},
+		{"auto reveal only", 60, nil, intPtr(30), &autoAt},
+		{"both, manual first", 60, &manual, intPtr(30), &manual},
+		{"both, auto first", 60, &late, intPtr(30), &autoAt},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := contestWithFreeze(t, tt.freezeMinutes, tt.revealedAt)
+			if tt.autoMinutes != nil {
+				if err := c.SetAutoRevealMinutes(tt.autoMinutes, revealStart); err != nil {
+					t.Fatalf("SetAutoRevealMinutes: %v", err)
+				}
+			}
+			got := c.ResultsVisibleAt()
+			if (got == nil) != (tt.want == nil) {
+				t.Fatalf("ResultsVisibleAt = %v, want %v", got, tt.want)
+			}
+			if got != nil && !got.Equal(*tt.want) {
+				t.Errorf("ResultsVisibleAt = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func intPtr(v int) *int { return &v }

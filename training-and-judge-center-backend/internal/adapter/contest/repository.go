@@ -32,15 +32,15 @@ func (r *Repository) Create(ctx context.Context, c *domainContest.Contest) error
 		INSERT INTO contests (id, name, description, start_time, end_time,
 			penalty, freeze_minutes, enable_post_contest, locked, show_team_members, allow_late_registration, auto_reveal_minutes,
 			group_id, owner_id, participation_mode, team_size_min, team_size_max,
-			created_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+			created_at, updated_at, results_visible_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)`,
 		c.ID(), c.Name().Value(), c.Description(),
 		c.StartTime(), c.EndTime(),
 		c.Penalty().Value(), c.FreezeMinutes(), c.EnablePostContest(), c.Locked(), c.ShowTeamMembers(),
 		c.AllowLateRegistration(), c.AutoRevealMinutes(),
 		c.GroupID().Value(), c.OwnerID().Value(),
 		c.ParticipationMode().String(), c.TeamSize().Min(), c.TeamSize().Max(),
-		c.CreatedAt(), c.UpdatedAt(),
+		c.CreatedAt(), c.UpdatedAt(), c.ResultsVisibleAt(),
 	)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to insert contest", "error", err, "contest_id", c.ID())
@@ -62,14 +62,14 @@ func (r *Repository) Update(ctx context.Context, c *domainContest.Contest) error
 			penalty=$6, freeze_minutes=$7, enable_post_contest=$8, locked=$9,
 			show_team_members=$10, participation_mode=$11, team_size_min=$12, team_size_max=$13,
 			allow_late_registration=$14, results_revealed_at=$15, auto_reveal_minutes=$16,
-			updated_at=$17
+			updated_at=$17, results_visible_at=$19
 		WHERE id=$1 AND updated_at IS NOT DISTINCT FROM $18::timestamptz`,
 		c.ID(), c.Name().Value(), c.Description(),
 		c.StartTime(), c.EndTime(),
 		c.Penalty().Value(), c.FreezeMinutes(), c.EnablePostContest(), c.Locked(),
 		c.ShowTeamMembers(), c.ParticipationMode().String(), c.TeamSize().Min(), c.TeamSize().Max(),
 		c.AllowLateRegistration(), c.ResultsRevealedAt(), c.AutoRevealMinutes(),
-		c.UpdatedAt(), c.ConcurrencyToken(),
+		c.UpdatedAt(), c.ConcurrencyToken(), c.ResultsVisibleAt(),
 	)
 	if err != nil {
 		slog.ErrorContext(ctx, "failed to update contest", "error", err, "contest_id", c.ID())

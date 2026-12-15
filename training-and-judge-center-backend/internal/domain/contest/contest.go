@@ -325,13 +325,21 @@ func (c *Contest) FreezeTime(now time.Time) *time.Time {
 	return nil
 }
 
-// resultsVisible reports whether a finished contest's results are already open: revealed by hand or
-// past their automatic reveal time.
-func (c *Contest) resultsVisible(now time.Time) bool {
-	if c.resultsRevealedAt != nil {
-		return true
+// ResultsVisibleAt returns the instant the results of a frozen contest open: the earlier of the manual
+// reveal and AutoRevealAt. Nil when there is no freeze, or when they can only open by hand and have not.
+func (c *Contest) ResultsVisibleAt() *time.Time {
+	if c.freezeMinutes <= 0 {
+		return nil
 	}
-	at := c.AutoRevealAt()
+	at := c.resultsRevealedAt
+	if auto := c.AutoRevealAt(); auto != nil && (at == nil || auto.Before(*at)) {
+		at = auto
+	}
+	return at
+}
+
+func (c *Contest) resultsVisible(now time.Time) bool {
+	at := c.ResultsVisibleAt()
 	return at != nil && !now.Before(*at)
 }
 
