@@ -246,8 +246,8 @@ User not found for the authenticated token.
 - **FR-029**: If the user has submissions but no consecutive days, current streak MUST be 1 (or 0 if last submission was not today/yesterday).
 
 **Recent Contest Results**
-- **FR-030**: The system MUST return the last 10 finished contests where the user participated.
-- **FR-031**: Only contests with FINISHED status MUST be included.
+- **FR-030**: The system MUST return the last 10 finished contests where the user participated and whose results are visible. A contest with a freeze whose results have not been revealed (by hand or automatically) MUST be omitted; the limit is filled with the most recent visible contests.
+- **FR-031**: Only contests with FINISHED status MUST be included. Problems solved, penalty and position MUST count only submissions made up to the contest `endTime`.
 - **FR-032**: Contests MUST be ordered by end date (most recent first).
 - **FR-033**: Each contest result MUST include: contestId, contestName, position (final ranking), problemsSolved, penalty.
 - **FR-034**: If the user has not participated in any finished contests, the system MUST return an empty array.
